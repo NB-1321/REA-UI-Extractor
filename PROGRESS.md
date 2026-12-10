@@ -4,3 +4,5 @@
 2026-12-10: Added native details exploration, control inventory, per-state JSON, partial export on stop and combined coverage. Browser tests pending.
 
 2026-12-10: Added opt-in viewport screenshots, active-tab checks, 12 MB per-image limit, binary ZIP entries and visual report. Manual recording and browser verification pending.
+
+2026-12-10: v0.5.0 adds dedicated extension window, IndexedDB checkpoint storage, pause/resume during active run, manual captures, re-export, local clear, binary ZIP tests and CI packaging. Browser tests and exact interrupted-job continuation remain pending.
