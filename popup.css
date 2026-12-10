@@ -1,1 +1,2 @@
 body{font:14px system-ui,sans-serif;width:300px;padding:12px;color:#222;background:#fff}h1{font-size:18px}button{padding:9px 12px;margin-right:5px;cursor:pointer}button:disabled{cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#module-list{max-height:180px;overflow:auto;padding-left:24px;font-size:12px}#module-list li{padding:3px 0}button{margin-bottom:5px}body{width:auto;max-width:420px}details{margin-top:8px}
