@@ -15,5 +15,5 @@ globalThis.REAValidate=function(scan){
 };
 globalThis.REASummary=function(job){
  const all=[job.base,...(job.states||[]).map(s=>s.scan)].filter(Boolean);
- return {captures:all.length,elements:all.reduce((n,s)=>n+s.nodes.length,0),viewports:all.map(s=>s.viewport),truncatedCaptures:all.filter(s=>s.coverage?.truncated).length,validation:all.map((s,index)=>({index,issues:REAValidate(s)})),limitations:["Capture count is not percentage of all website states","Responsive information is observed viewport metadata, not automated emulation"]};
+ return {captures:all.length,elements:all.reduce((n,s)=>n+s.nodes.length,0),viewports:all.map(s=>s.viewport),styledElements:all.reduce((n,s)=>n+s.nodes.filter(x=>x.styleId!==null).length,0),missingStyles:all.reduce((n,s)=>n+s.nodes.filter(x=>x.styleId===null).length,0),truncatedCaptures:all.filter(s=>s.coverage?.truncated).length,validation:all.map((s,index)=>({index,issues:REAValidate(s)})),limitations:["Capture count is not percentage of all website states","Responsive information is observed viewport metadata, not automated emulation"]};
 };
