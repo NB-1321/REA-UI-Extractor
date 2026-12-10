@@ -23,11 +23,11 @@ async function runSteps(){
    if(i>=stepNames.length)break;
    const mod=REATV.modules[i];let evidence=null;const attempts=(job.moduleResults[mod.id]?.attempts||0)+1;job.moduleResults[mod.id]={status:"running",attempts,captures:0};msg("Step "+(i+1)+"/"+stepNames.length+": "+mod.name+" — "+mod.instruction);
    job.status="running";await save();
-   if(i===0){job.base=await capture();await takeVisual("SCREENSHOTS/base.png")}
+   if(i===0){const base=await capture();if(!base.nodes?.length)throw Error("Empty base scan");job.base=base;await takeVisual("SCREENSHOTS/base.png")}
    if(i>0&&mod.id!=="export"){for(let remaining=5;remaining>0;remaining--){await waitReady();msg(mod.instruction+" Capture in "+remaining+" seconds.");await sleep(1000)}await waitReady();const scan=await capture();evidence=REATV.inspect(mod.id,scan,job.base);if(!evidence.valid){job.moduleResults[mod.id]={status:"retry-needed",captures:0,evidence,attempts};await save();throw Error("Requested UI not detected: "+mod.name)}await addState({kind:"guided-tradingview",module:mod.id,evidence,scan});}
    if(cancelled)throw Error("Stopped by user");
    if(mod.id==="export"){job.status=job.errors.length||job.base.coverage?.truncated||job.states.some(s=>s.scan.coverage?.truncated)||job.inventory.some(c=>c.tag!=="summary")?"partial":"complete";job.status="partial";job.moduleResults[mod.id]={status:"export-requested",captures:0};await exportZip();job.nextStep=stepNames.length;job.moduleResults[mod.id].status="exported";await save();break}
-   job.moduleResults[mod.id]={status:"captured-unverified",captures:1,evidence,attempts};job.nextStep=i+1;job.status="step-ready";await REACheckpoint.save(job);
+   job.moduleResults[mod.id]={status:"captured-unverified",captures:1,evidence,attempts};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}
    msg("Step "+(i+1)+" /"+stepNames.length+" saved. Next: "+stepNames[i+1]);
    break;
   }while(!cancelled);
@@ -37,7 +37,7 @@ async function runSteps(){
 }
 start.onclick=async()=>{if(busy)return;if(job?.base&&!confirm("Start a new scan and replace the saved scan?"))return;documentId=null;job={moduleResults:{},id:Date.now(),tabId,origin,status:"running",nextStep:0,visual:visual.checked,base:null,states:[],images:{},errors:[],inventory:[],exploration:{}};await runSteps()};
 next.onclick=async()=>{if(!busy&&job?.moduleResults&&job.nextStep<stepNames.length)await runSteps()};
-skip.onclick=async()=>{if(skip.disabled||!confirm("Skip this module?"))return;begin();try{const mod=REATV.modules[job.nextStep];job.moduleResults[mod.id]={...job.moduleResults[mod.id],status:"skipped",captures:0};job.nextStep++;job.status="step-ready";await REACheckpoint.save(job);msg("Skipped "+mod.name+". Next: "+stepNames[job.nextStep])}catch(e){msg(e.message)}finally{end()}};
+skip.onclick=async()=>{if(skip.disabled||!confirm("Skip this module?"))return;begin();try{const mod=REATV.modules[job.nextStep];job.moduleResults[mod.id]={...job.moduleResults[mod.id],status:"skipped",captures:0};job.nextStep++;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep--;throw e}msg("Skipped "+mod.name+". Next: "+stepNames[job.nextStep])}catch(e){msg(e.message)}finally{end()}};
 pause.onclick=()=>{paused=!paused;msg(paused?"Pause requested; finishes current step":"Resuming");buttons()};
 stop.onclick=()=>{cancelled=true;paused=false;msg("Stopping after current step");buttons()};
 manual.onclick=async()=>{begin();try{await target();msg("Open the desired menu on the website now; capturing in 3 seconds…");await sleep(3000);if(cancelled)throw Error("Stopped by user");if(job.states.length>=40)throw Error("40-state limit reached");msg("Capturing current visible UI…");const scan=await capture();if(budget()+JSON.stringify(scan).length*2>MAX_JOB_BYTES)throw Error("Local scan memory budget reached");if(cancelled)throw Error("Stopped by user");job.states.push({kind:"manual",scan});await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save();msg("Saved "+job.states.length+" extra states")}catch(e){msg(e.message)}finally{end()}};
