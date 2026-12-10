@@ -1,0 +1,6 @@
+globalThis.REAEnvironment=(()=>{
+ function rgb(value){const m=String(value||"").match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*([\d.]+))?\s*\)$/);return m&&Number(m[4]??1)>=0.95?m.slice(1,4).map(Number):null}
+ function theme(scan){const votes={dark:0,light:0};for(const n of scan.nodes||[]){const c=rgb(scan.styles?.[n.styleId]?.["background-color"]);if(!c||!n.rect)continue;const area=Math.max(0,Math.min(n.rect.width,scan.viewport?.width||0))*Math.max(0,Math.min(n.rect.height,scan.viewport?.height||0));const l=(c[0]*.2126+c[1]*.7152+c[2]*.0722)/255;if(l<.35)votes.dark+=area;else if(l>.65)votes.light+=area}const total=votes.dark+votes.light;return {observedTheme:!total||Math.abs(votes.dark-votes.light)/total<.2?"unknown":votes.dark>votes.light?"dark":"light",method:"area-weighted opaque background heuristic",systemDark:scan.viewport?.preferences?.dark??null}}
+ function build(job){const all=[{module:"base",scan:job.base},...(job.states||[]).map(s=>({module:s.module||s.kind||"extra",scan:s.scan}))].filter(x=>x.scan);return all.map((x,index)=>({index,module:x.module,theme:theme(x.scan),viewport:x.scan.viewport||null}))}
+ return {build,theme};
+})();
