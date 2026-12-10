@@ -19,3 +19,5 @@ Version 0.15.0 defaults to manual sequential scanning: base UI, native explorati
 Version 0.16.0 restricts new scanning to HTTPS TradingView /chart pages and provides a 15-stage guided chart-specific queue. Each capture is user-operated and marked unverified: opening the requested menu is the user's responsibility. MODULE-REPORT.json and MODULES/*.json index results. Previous generic checkpoints can be downloaded but not advanced as new chart-specific jobs. Automatic custom menu opening remains unsupported.
 
 Version 0.19.0 includes QUALITY-REPORT.json and COMPONENT-MAP.json. Metrics describe captured nodes, not total TradingView UI coverage. Component mappings are semantic observations for independent implementation, not original source code.
+
+Version 0.20.0 exports ENVIRONMENT-REPORT.json with observed theme estimates and viewport metadata per capture. Theme estimates are heuristic; changing theme or viewport is user-operated, not automatic.
