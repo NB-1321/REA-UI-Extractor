@@ -17,16 +17,16 @@ globalThis.REATV=(()=>{
  ["tooltips","Tooltips and submenus","Hover over a chart control or open a submenu."],
  ["export","Combined ZIP","Export local results."]
  ].map(([id,name,instruction])=>({id,name,instruction}));
- function report(job){return modules.map((m,index)=>({id:m.id,name:m.name,status:job.moduleResults?.[m.id]?.status||"pending",captures:job.moduleResults?.[m.id]?.captures||0,index}))}
- function inspect(id,scan){
+ function report(job){return modules.map((m,index)=>({id:m.id,name:m.name,status:job.moduleResults?.[m.id]?.status||"pending",captures:job.moduleResults?.[m.id]?.captures||0,attempts:job.moduleResults?.[m.id]?.attempts||0,evidence:job.moduleResults?.[m.id]?.evidence||null,index}))}
+ function inspect(id,scan,base){
  const nodes=Array.isArray(scan?.nodes)?scan.nodes:[];
  const roles=new Set(nodes.map(n=>n.role));
  const labels=nodes.map(n=>[n.text,n.ariaLabel].filter(Boolean).join(" ")).join(" ").slice(0,100000);
  const patterns={drawing:/trend line|fibonacci|drawing|brush/i,timeframe:/\b(?:minutes?|hours?|days?|seconds?)\b/i,"chart-types":/candles|heikin ashi|renko|bars/i,indicators:/indicators|strategies/i,settings:/settings|scales|appearance/i,layouts:/layout|synchroniz/i,replay:/replay/i,sidebar:/watchlist|object tree|alerts/i,watchlist:/watchlist|alerts/i,scales:/price scale|time scale|logarithmic/i,context:/reset chart|context menu|copy price/i,tooltips:/tooltip/i};
  const overlay=["menu","dialog","listbox","tooltip"].some(x=>roles.has(x));
  const match=patterns[id]?.test(labels)||false;
- const valid=nodes.length>0&&(id==="base"||id==="toolbar"||id==="tooltips"&&!!scan.tooltips?.length||match||overlay);
- return {valid,match,overlay,nodeCount:nodes.length,confidence:"heuristic-only"};
+ const baseline=new Set((base?.nodes||[]).map(n=>[n.role,n.text,n.ariaLabel].join("|")));const added=nodes.filter(n=>!baseline.has([n.role,n.text,n.ariaLabel].join("|")));const newLabels=added.map(n=>[n.text,n.ariaLabel].join(" ")).join(" ").slice(0,100000);const newMatch=patterns[id]?.test(newLabels)||false;const valid=nodes.length>0&&(id==="base"||id==="toolbar"||id==="tooltips"&&!!scan.tooltips?.length|| (base?newMatch:match)|| (base?added.some(n=>["menu","dialog","listbox","tooltip"].includes(n.role)):overlay));
+ return {valid,match,newMatch,addedNodes:added.length,overlay,nodeCount:nodes.length,confidence:"heuristic-only"};
  }
  return {allowed,modules,report,inspect};
 })();
