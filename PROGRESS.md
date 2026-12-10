@@ -10,3 +10,5 @@
 2026-12-10: v0.6.0 CI run #17 passed. v0.7.0 adds scan validation, viewport and breakpoint metadata, summary exports, checkpoint improvements and expanded unit tests. New CI and browser tests pending.
 
 2026-12-10: v0.7.0 CI run #27 passed. v0.8.0 adds bounded document scroll sampling, target guards and missing UI reporting. New CI and real browser checks pending.
+
+2026-12-10: v0.8.0 CI run #36 passed. v0.9.0 adds tooltip metadata, document identity checks and Chromium fixture tests. New CI verification pending; fixture tests do not yet exercise the installed extension lifecycle.
