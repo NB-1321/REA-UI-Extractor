@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id),start=$("start"),next=$("next"),skip=$("skip"),auto=$("auto"),pause=$("pause"),stop=$("stop"),record=$("record"),manual=$("manual"),download=$("download"),clear=$("clear"),status=$("status"),visual=$("visual");
 const tabId=Number(new URLSearchParams(location.search).get("tab"));let job=null,documentId=null,busy=false,paused=false,cancelled=false,authorized=false,origin=null;
-const MAX_JOB_BYTES=96*1024*1024;
+const MAX_JOB_BYTES=128*1024*1024;
+const recordingLimit=80;
+function stateLimit(){return job?.mode==='recording'?recordingLimit:40}
 function budget(){return JSON.stringify({base:job.base,states:job.states}).length*2+Object.values(job.images).reduce((n,a)=>n+a.byteLength,0)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));const msg=s=>status.textContent=s;
 function buttons(){const list=$("module-list");if(list){list.replaceChildren();for(const m of REATV.report(job||{})){const li=document.createElement("li");li.textContent=m.name+" — "+m.status+" ("+m.attempts+" attempts)";list.append(li)}}const p=$("module-progress");if(p&&job?.mode==="recording")p.textContent=job.states.length+" UI states saved";else if(p)p.textContent=job?.moduleResults?Math.min(job.nextStep||0,REATV.modules.length)+" / "+REATV.modules.length+" stages saved":"0 / "+REATV.modules.length+" stages saved";start.disabled=busy||!authorized;next.disabled=busy||!authorized||job?.mode==="recording"||!job?.moduleResults||job.tabId!==tabId||job.origin!==origin||!Number.isInteger(job.nextStep)||job.nextStep>=REATV.modules.length;skip.disabled=next.disabled||job?.nextStep===0||job?.nextStep===stepNames.length-1;auto.disabled=true;pause.disabled=!busy;stop.disabled=!busy;manual.disabled=busy||!authorized||!job?.base||job.tabId!==tabId||job.origin!==origin;record.disabled=busy||!authorized;download.disabled=busy||!job?.base;clear.disabled=busy||!job;visual.disabled=busy;pause.textContent=paused?"Resume":"Pause"}
@@ -13,7 +15,7 @@ async function exportZip(){msg("Compressing and exporting scan…");const blob=a
 function begin(){busy=true;paused=false;cancelled=false;buttons()}
 function end(){busy=false;paused=false;buttons()}
 const stepNames=REATV.modules.map(m=>m.name);
-async function addState(state){if(cancelled)throw Error("Stopped by user");if(job.states.length>=40||budget()+JSON.stringify(state).length*2>MAX_JOB_BYTES){cancelled=true;throw Error("Local scan limit reached")}job.states.push(state);await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save()}
+async function addState(state){if(cancelled)throw Error("Stopped by user");if(job.states.length>=stateLimit()||budget()+JSON.stringify(state).length*2>MAX_JOB_BYTES){job.errors.push({reason:"Local scan limit reached"});cancelled=true;throw Error("Local scan limit reached")}job.states.push(state);await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save()}
 async function pageRun(func,args=[]){await target();return (await chrome.scripting.executeScript({target:documentId?{tabId,documentIds:[documentId]}:{tabId},func,args}))[0]?.result}
 async function runSteps(){
  begin();
@@ -50,14 +52,14 @@ next.onclick=async()=>{if(!next.disabled&&job?.moduleResults&&job.nextStep<stepN
 skip.onclick=async()=>{if(skip.disabled||!confirm("Skip this module?"))return;begin();try{const mod=REATV.modules[job.nextStep];job.moduleResults[mod.id]={...job.moduleResults[mod.id],status:"skipped",captures:0};job.nextStep++;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep--;throw e}msg("Skipped "+mod.name+". Next: "+stepNames[job.nextStep])}catch(e){msg(e.message)}finally{end()}};
 pause.onclick=()=>{paused=!paused;msg(paused?"Pause requested; finishes current step":"Resuming");buttons()};
 stop.onclick=()=>{cancelled=true;paused=false;msg("Stopping after current capture");buttons()};
-manual.onclick=async()=>{begin();try{await target();msg("Open the desired menu on the website now; capturing in 3 seconds…");await sleep(3000);if(cancelled)throw Error("Stopped by user");if(job.states.length>=40)throw Error("40-state limit reached");msg("Capturing current visible UI…");const scan=await capture();if(budget()+JSON.stringify(scan).length*2>MAX_JOB_BYTES)throw Error("Local scan memory budget reached");if(cancelled)throw Error("Stopped by user");job.states.push({kind:"manual",scan});await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save();msg("Saved "+job.states.length+" extra states")}catch(e){msg(e.message)}finally{end()}};
+manual.onclick=async()=>{begin();try{await target();msg("Open the desired menu on the website now; capturing in 3 seconds…");await sleep(3000);if(cancelled)throw Error("Stopped by user");if(job.states.length>=stateLimit())throw Error("Capture limit reached");msg("Capturing current visible UI…");const scan=await capture();if(budget()+JSON.stringify(scan).length*2>MAX_JOB_BYTES)throw Error("Local scan memory budget reached");if(cancelled)throw Error("Stopped by user");job.states.push({kind:"manual",scan});await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save();msg("Saved "+job.states.length+" extra states")}catch(e){msg(e.message)}finally{end()}};
 record.onclick=async()=>{
  if(record.disabled)return;
  if(job?.base&&!confirm("Start a fresh recording? Download existing results first if needed."))return;
  begin();try{documentId=null;job={mode:"recording",version:chrome.runtime.getManifest().version,id:Date.now(),tabId,origin,status:"running",visual:visual.checked,base:null,states:[],images:{},errors:[],inventory:[],exploration:{},moduleResults:{}};
  job.base=await capture();if(!job.base.nodes?.length)throw Error("Empty base scan");await takeVisual("SCREENSHOTS/base.png");await REACheckpoint.save(job);buttons();
  msg("Recording active. Hover and open features one by one. Stop when done.");
- const result=await REARecord({capture,run:pageRun,waitReady,cancelled:()=>cancelled,onState:async state=>{await addState(state);buttons()},report:msg});
+ const result=await REARecord({limit:recordingLimit,capture,run:pageRun,waitReady,cancelled:()=>cancelled,onState:async state=>{await addState(state);buttons()},report:msg});
  job.exploration.recording=result;job.errors.push(...result.errors);job.status=result.errors.length||result.limitReached?"partial":cancelled?"recorded":"partial";await REACheckpoint.save(job);await exportZip();
  }catch(e){msg(e.message);if(job){job.status="interrupted";await save()}}finally{end()}
 };
