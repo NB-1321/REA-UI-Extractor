@@ -1,0 +1,1 @@
+chrome.action.onClicked.addListener(async tab=>{if(!tab.id||!/^https?:/.test(tab.url||""))return;await chrome.windows.create({url:chrome.runtime.getURL("popup.html")+"?tab="+tab.id,width:420,height:480,type:"popup"});});
