@@ -18,5 +18,15 @@ globalThis.REATV=(()=>{
  ["export","Combined ZIP","Export local results."]
  ].map(([id,name,instruction])=>({id,name,instruction}));
  function report(job){return modules.map((m,index)=>({id:m.id,name:m.name,status:job.moduleResults?.[m.id]?.status||"pending",captures:job.moduleResults?.[m.id]?.captures||0,index}))}
- return {allowed,modules,report};
+ function inspect(id,scan){
+ const nodes=Array.isArray(scan?.nodes)?scan.nodes:[];
+ const roles=new Set(nodes.map(n=>n.role));
+ const labels=nodes.map(n=>[n.text,n.ariaLabel].filter(Boolean).join(" ")).join(" ").slice(0,100000);
+ const patterns={drawing:/trend line|fibonacci|drawing|brush/i,timeframe:/\b(?:minutes?|hours?|days?|seconds?)\b/i,"chart-types":/candles|heikin ashi|renko|bars/i,indicators:/indicators|strategies/i,settings:/settings|scales|appearance/i,layouts:/layout|synchroniz/i,replay:/replay/i,sidebar:/watchlist|object tree|alerts/i,watchlist:/watchlist|alerts/i,scales:/price scale|time scale|logarithmic/i,context:/reset chart|context menu|copy price/i,tooltips:/tooltip/i};
+ const overlay=["menu","dialog","listbox","tooltip"].some(x=>roles.has(x));
+ const match=patterns[id]?.test(labels)||false;
+ const valid=nodes.length>0&&(id==="base"||id==="toolbar"||id==="tooltips"&&!!scan.tooltips?.length||match||overlay);
+ return {valid,match,overlay,nodeCount:nodes.length,confidence:"heuristic-only"};
+ }
+ return {allowed,modules,report,inspect};
 })();
