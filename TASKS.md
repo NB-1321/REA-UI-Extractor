@@ -18,3 +18,7 @@
 
 - [x] Bounded automatic document scroll sampling and restoration implemented
 - [x] Missing UI and per-attempt coverage export implemented
+
+- [x] Native title and visible accessible tooltip metadata implemented
+- [x] Chromium fixture scanner tests configured (results pending)
+- [ ] Full installed-extension end-to-end browser test
