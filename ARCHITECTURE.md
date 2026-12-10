@@ -1,0 +1,2 @@
+# Architecture
+Popup invokes scanner.js through chrome.scripting on the authorized active tab. Scanner returns normalized nodes and deduplicated styles. Local ZIP writer bundles categorized JSON. Future background service worker will coordinate bounded interactions and IndexedDB checkpoints. No network transfer. Current popup must remain open. Coverage reports explicit limits and inaccessible states.
