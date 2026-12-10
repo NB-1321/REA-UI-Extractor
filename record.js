@@ -1,12 +1,12 @@
-globalThis.REARecord=async function({tabId,capture,guard,waitReady,cancelled,onState,report,seconds=60}){
- const run=async(func,args=[])=>{await guard();return (await chrome.scripting.executeScript({target:{tabId},func,args}))[0]?.result};
- const errors=[];let count=0,previous=null,until=Date.now()+seconds*1000;const seen=new Set();
- const signature=()=>run(()=>{
-  const elements=document.querySelectorAll('[role="menu"],[role="dialog"],[role="listbox"],[role="tooltip"],[role="tabpanel"],[popover],details[open],[aria-expanded="true"]');
-  const visible=[];
-  for(const e of elements){if(visible.length>=200)break;const b=e.getBoundingClientRect(),s=getComputedStyle(e);if(b.width&&b.height&&s.display!=="none"&&s.visibility!=="hidden"&&!e.closest('[data-private],form,[contenteditable]'))visible.push([e.localName,e.getAttribute("role"),Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height),e.childElementCount]);}
-  return JSON.stringify(visible);
- });
- try{previous=await signature();seen.add(previous);while(Date.now()<until&&!cancelled()&&count<20){await waitReady();if(cancelled())break;await new Promise(r=>setTimeout(r,350));const next=await signature();if(next===previous)continue;previous=next;if(seen.has(next))continue;await new Promise(r=>setTimeout(r,150));if(cancelled())break;const scan=await capture();await onState({kind:"user-opened-ui",scan});seen.add(next);count++;report("Recording: "+count+" UI changes captured");}}catch(e){if(!cancelled())errors.push({kind:"recording",reason:String(e.message||e)})}
- return {count,errors,limitations:["Records detected visible structural changes only","User opens menus and hovers manually","No keyboard input or form values recorded","Bounded recording duration and capture count"]};
+globalThis.REARecord=async function({capture,run,waitReady,cancelled,onState,report,limit=40}){
+const errors=[];let count=0,previous=null,lastSeq=0;const seen=new Set();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+try{
+await run(()=>{globalThis.__reaRecording?.stop();let seq=0,kind="initial",last=0;const controller=new AbortController();const signal=controller.signal;const handler=e=>{if(e.target?.closest?.("input,textarea,select,form,[contenteditable],[data-private]"))return;const now=Date.now();if(e.type==="pointerover"&&now-last<150)return;last=now;kind=e.type;seq++};for(const name of ["pointerover","click","scroll","pointerout"])document.addEventListener(name,handler,{capture:true,passive:true,signal});globalThis.__reaRecording={read:()=>({seq,kind}),stop:()=>controller.abort()};return true});
+const probe=()=>run(()=>{const a=[];for(const e of document.querySelectorAll('[role="menu"],[role="dialog"],[role="listbox"],[role="tooltip"],[role="tabpanel"],[popover],details[open],[aria-expanded="true"],[aria-selected="true"]')){if(a.length>=200)break;const b=e.getBoundingClientRect(),s=getComputedStyle(e);if(b.width&&b.height&&s.display!=="none"&&s.visibility==="visible"&&!e.closest("form,[data-private],[contenteditable]"))a.push([e.localName,e.getAttribute("role"),Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height),e.childElementCount]);}const event=globalThis.__reaRecording?.read();return {signature:JSON.stringify([a,innerWidth,innerHeight,scrollX,scrollY]),event}});
+previous=(await probe()).signature;
+while(!cancelled()&&count<limit){await waitReady();await sleep(400);if(cancelled())break;const p=await probe();if(!p?.event)throw Error("Recorder disconnected");if(p.signature===previous&&p.event.seq===lastSeq)continue;previous=p.signature;lastSeq=p.event.seq;await sleep(250);await waitReady();const scan=await capture();if(cancelled())break;const raw=JSON.stringify([scan.nodes,scan.styles,scan.tooltips,scan.viewport]);let hash=2166136261;for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);const key=raw.length+":"+(hash>>>0);if(seen.has(key))continue;seen.add(key);await onState({kind:"user-interaction",trigger:p.event.kind,sequence:lastSeq,elapsed:Date.now(),scan});count++;report("Recording: "+count+" UI states saved. Continue using TradingView.");}
+}catch(e){if(!cancelled())errors.push({kind:"recording",reason:String(e.message||e)})}
+finally{try{await run(()=>{globalThis.__reaRecording?.stop();delete globalThis.__reaRecording})}catch(e){errors.push({reason:"Recorder cleanup unavailable"})}}
+return {count,errors,limitReached:count>=limit,limitations:["User-operated visible UI only","No keyboard input or form values recorded","Short-lived states can be missed","Bounded by capture and storage limits"]};
 };
