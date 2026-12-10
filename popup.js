@@ -3,7 +3,7 @@ const tabId=Number(new URLSearchParams(location.search).get("tab"));let job=null
 const MAX_JOB_BYTES=96*1024*1024;
 function budget(){return JSON.stringify({base:job.base,states:job.states}).length*2+Object.values(job.images).reduce((n,a)=>n+a.byteLength,0)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));const msg=s=>status.textContent=s;
-function buttons(){start.disabled=busy||!authorized;next.disabled=busy||!authorized||!job?.moduleResults||!job?.base||job.tabId!==tabId||job.origin!==origin||!Number.isInteger(job.nextStep)||job.nextStep>=REATV.modules.length;auto.disabled=busy;pause.disabled=!busy;stop.disabled=!busy;manual.disabled=busy||!authorized||!job?.base||job.tabId!==tabId||job.origin!==origin;record.disabled=manual.disabled;download.disabled=busy||!job?.base;clear.disabled=busy||!job;visual.disabled=busy;pause.textContent=paused?"Resume":"Pause"}
+function buttons(){const p=$("module-progress");if(p)p.textContent=job?.moduleResults?Math.min(job.nextStep||0,REATV.modules.length)+" / "+REATV.modules.length+" stages saved":"0 / "+REATV.modules.length+" stages saved";start.disabled=busy||!authorized;next.disabled=busy||!authorized||!job?.moduleResults||!job?.base||job.tabId!==tabId||job.origin!==origin||!Number.isInteger(job.nextStep)||job.nextStep>=REATV.modules.length;auto.disabled=true;pause.disabled=!busy;stop.disabled=!busy;manual.disabled=busy||!authorized||!job?.base||job.tabId!==tabId||job.origin!==origin;record.disabled=manual.disabled;download.disabled=busy||!job?.base;clear.disabled=busy||!job;visual.disabled=busy;pause.textContent=paused?"Resume":"Pause"}
 async function target(){const t=await chrome.tabs.get(tabId);if(!REATV.allowed(t.url)||new URL(t.url).origin!==origin)throw Error("Target origin changed; reopen extension from target tab");if(documentId){const [probe]=await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},func:()=>true});if(!probe?.result)throw Error("Target document changed; start a new scan")}return t}
 async function save(){try{await REACheckpoint.save(job)}catch(e){msg("Checkpoint failed: "+e.message);job.errors.push({reason:"Checkpoint write failed"})}}
 async function capture(){await target();const [res]=await chrome.scripting.executeScript({target:documentId?{tabId,documentIds:[documentId]}:{tabId},files:["scanner.js"],});if(!res?.result)throw Error("No scan result");if(documentId&&res.documentId&&documentId!==res.documentId)throw Error("Target document changed; start a new scan");documentId=res.documentId||documentId;if(job)job.documentId=documentId;if(res.result.origin!==origin)throw Error("Origin changed during scan");return res.result}
@@ -29,8 +29,7 @@ async function runSteps(){
    if(mod.id==="export"){job.status=job.errors.length||job.base.coverage?.truncated||job.states.some(s=>s.scan.coverage?.truncated)||job.inventory.some(c=>c.tag!=="summary")?"partial":"complete";job.status="partial";job.moduleResults[mod.id]={status:"export-requested",captures:0};await exportZip();job.nextStep=stepNames.length;job.moduleResults[mod.id].status="exported";await save();break}
    job.moduleResults[mod.id]={status:"captured-unverified",captures:1};job.nextStep=i+1;job.status="step-ready";await REACheckpoint.save(job);
    msg("Step "+(i+1)+" /"+stepNames.length+" saved. Next: "+stepNames[i+1]);
-   if(!auto.checked||i>=0)break;
-   await sleep(1500);
+   break;
   }while(!cancelled);
   if(cancelled){job.status="stopped";await save();msg("Stopped. Saved results available.")}
  }catch(e){job.status=cancelled?"stopped":"interrupted";job.errors.push({reason:String(e.message||e)});await save();msg("Step paused: "+e.message+"; saved results can be downloaded.")}
