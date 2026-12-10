@@ -15,3 +15,6 @@
 - [x] Scan schema validation and summary export implemented
 - [x] Observed viewport and breakpoint metadata implemented
 - [ ] Automated multi-viewport emulation and broader menu exploration
+
+- [x] Bounded automatic document scroll sampling and restoration implemented
+- [x] Missing UI and per-attempt coverage export implemented
