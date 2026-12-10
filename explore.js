@@ -10,6 +10,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled, onStat
   for(let i=0;i<max&&!cancelled();i++){
     let opened=false;
     await waitReady();
+    if(cancelled())break;
     try{
       opened=await run(index=>{
         const items=Array.from(document.querySelectorAll("details")).filter(e=>!e.open&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&e.querySelector(":scope > summary"));
@@ -20,7 +21,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled, onStat
       if(!opened)continue;
       await new Promise(r=>setTimeout(r,150));
       const scan=await capture();
-      const key=JSON.stringify(scan.nodes.map(n=>[n.tag,n.text,n.rect,n.styleId]))+JSON.stringify(scan.styles);
+      let hash=2166136261;const raw=JSON.stringify([scan.nodes,scan.styles]);for(let j=0;j<raw.length;j++){hash=Math.imul(hash^raw.charCodeAt(j),16777619)}const key=raw.length+":"+ (hash>>>0);
       if(!seen.has(key)){seen.add(key);const state={kind:"native-details",index:i,scan};states.push(state);await onState(state);}
       report("Captured state "+(i+1)+"/"+max);
     }catch(e){errors.push({index:i,reason:String(e.message||e)});}
