@@ -13,3 +13,5 @@ Version 0.9.0 exports TOOLTIPS.json with native title and visible accessible too
 Version 0.13.0: compact visual CSS, compressed ZIP, delayed capture and bounded passive recording of user-opened UI. Repeated structural signatures are skipped during recording. Custom controls are not automatically clicked. Scan only authorized non-sensitive pages; screenshots are unredacted. Document identity is persisted with new jobs. Older checkpoints may lack this identity.
 
 Version 0.14.0 adds bounded sampling of four nested vertical scroll containers and native manual popovers. Restoration is attempted; dynamic applications may react to scrolling and disclosure changes. New scans guard against document replacement. Custom menu clicks and exhaustive responsive scanning remain unsupported.
+
+Version 0.15.0 defaults to manual sequential scanning: base UI, native exploration, scroll sampling, ZIP export. Each completed stage is checkpointed. Next Step resumes at a stage boundary; optional automatic continuation waits 1.5 seconds. An interrupted stage may repeat previously captured states. Custom menus remain user-operated through recording.
