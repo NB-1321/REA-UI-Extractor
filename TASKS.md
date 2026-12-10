@@ -11,3 +11,7 @@
 - [ ] Responsive and chart-specific capture
 - [x] ZIP unit test and GitHub Actions packaging configured
 - [ ] Browser integration tests and verified release ZIP
+
+- [x] Scan schema validation and summary export implemented
+- [x] Observed viewport and breakpoint metadata implemented
+- [ ] Automated multi-viewport emulation and broader menu exploration
