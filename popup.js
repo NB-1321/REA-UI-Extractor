@@ -30,9 +30,10 @@ async function runSteps(){
     try{
      if(mod.id!=="toolbar"){const result=await REAAuto.open(mod.id,pageRun);opened=!!result?.opened;if(!opened){job.moduleResults[mod.id]={status:"unavailable",captures:0,attempts,evidence:{reason:result?.reason||"No opener result"}};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}await sleep(700)}
      await waitReady();const scan=await capture();evidence=REATV.inspect(mod.id,scan,job.base);
+     if(!evidence.valid&&attempts<2&&mod.id!=="toolbar"){job.moduleResults[mod.id]={status:"retry-needed",captures:0,attempts,evidence};await REACheckpoint.save(job);continue}
      if(!evidence.valid){job.moduleResults[mod.id]={status:"not-detected",captures:0,attempts,evidence};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}
      await addState({kind:"auto-tradingview",module:mod.id,evidence,scan});
-    }finally{if(opened){await REAAuto.close(pageRun);await sleep(350)}}
+    }finally{if(opened){const closed=await REAAuto.close(pageRun);if(!closed.closed){job.nextStep=i;job.moduleResults[mod.id]={status:"close-failed",captures:job.states.filter(s=>s.module===mod.id).length,attempts,evidence:{...evidence,remaining:closed.remaining}};throw Error("Menu still open after "+mod.name+"; close it before resuming")}}}
    }
    if(cancelled)throw Error("Stopped by user");
    if(mod.id==="export"){job.status=job.errors.length||job.base.coverage?.truncated||job.states.some(s=>s.scan.coverage?.truncated)||job.inventory.some(c=>c.tag!=="summary")?"partial":"complete";job.status="partial";job.moduleResults[mod.id]={status:"export-requested",captures:0};await exportZip();job.nextStep=stepNames.length;job.moduleResults[mod.id].status="exported";await save();break}
