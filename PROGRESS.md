@@ -6,3 +6,5 @@
 2026-12-10: Added opt-in viewport screenshots, active-tab checks, 12 MB per-image limit, binary ZIP entries and visual report. Manual recording and browser verification pending.
 
 2026-12-10: v0.5.0 adds dedicated extension window, IndexedDB checkpoint storage, pause/resume during active run, manual captures, re-export, local clear, binary ZIP tests and CI packaging. Browser tests and exact interrupted-job continuation remain pending.
+
+2026-12-10: v0.6.0 CI run #17 passed. v0.7.0 adds scan validation, viewport and breakpoint metadata, summary exports, checkpoint improvements and expanded unit tests. New CI and browser tests pending.
