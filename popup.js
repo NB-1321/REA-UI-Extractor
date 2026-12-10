@@ -14,6 +14,7 @@ function begin(){busy=true;paused=false;cancelled=false;buttons()}
 function end(){busy=false;paused=false;buttons()}
 const stepNames=REATV.modules.map(m=>m.name);
 async function addState(state){if(cancelled)throw Error("Stopped by user");if(job.states.length>=40||budget()+JSON.stringify(state).length*2>MAX_JOB_BYTES){cancelled=true;throw Error("Local scan limit reached")}job.states.push(state);await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save()}
+async function pageRun(func,args=[]){await target();return (await chrome.scripting.executeScript({target:documentId?{tabId,documentIds:[documentId]}:{tabId},func,args}))[0]?.result}
 async function runSteps(){
  begin();
  try{
@@ -24,12 +25,20 @@ async function runSteps(){
    const mod=REATV.modules[i];let evidence=null;const attempts=(job.moduleResults[mod.id]?.attempts||0)+1;job.moduleResults[mod.id]={status:"running",attempts,captures:0};msg("Step "+(i+1)+"/"+stepNames.length+": "+mod.name+" — "+mod.instruction);
    job.status="running";await save();
    if(i===0){const base=await capture();if(!base.nodes?.length)throw Error("Empty base scan");job.base=base;await takeVisual("SCREENSHOTS/base.png")}
-   if(i>0&&mod.id!=="export"){for(let remaining=5;remaining>0;remaining--){await waitReady();msg(mod.instruction+" Capture in "+remaining+" seconds.");await sleep(1000)}await waitReady();const scan=await capture();evidence=REATV.inspect(mod.id,scan,job.base);if(!evidence.valid){job.moduleResults[mod.id]={status:"retry-needed",captures:0,evidence,attempts};await save();throw Error("Requested UI not detected: "+mod.name)}await addState({kind:"guided-tradingview",module:mod.id,evidence,scan});}
+   if(i>0&&mod.id!=="export"){
+    let opened=false;
+    try{
+     if(mod.id!=="toolbar"){const result=await REAAuto.open(mod.id,pageRun);opened=!!result?.opened;if(!opened){job.moduleResults[mod.id]={status:"unavailable",captures:0,attempts,evidence:{reason:result?.reason||"No opener result"}};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}await sleep(700)}
+     await waitReady();const scan=await capture();evidence=REATV.inspect(mod.id,scan,job.base);
+     if(!evidence.valid){job.moduleResults[mod.id]={status:"not-detected",captures:0,attempts,evidence};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}
+     await addState({kind:"auto-tradingview",module:mod.id,evidence,scan});
+    }finally{if(opened){await REAAuto.close(pageRun);await sleep(350)}}
+   }
    if(cancelled)throw Error("Stopped by user");
    if(mod.id==="export"){job.status=job.errors.length||job.base.coverage?.truncated||job.states.some(s=>s.scan.coverage?.truncated)||job.inventory.some(c=>c.tag!=="summary")?"partial":"complete";job.status="partial";job.moduleResults[mod.id]={status:"export-requested",captures:0};await exportZip();job.nextStep=stepNames.length;job.moduleResults[mod.id].status="exported";await save();break}
    job.moduleResults[mod.id]={status:"captured-unverified",captures:1,evidence,attempts};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}
    msg("Step "+(i+1)+" /"+stepNames.length+" saved. Next: "+stepNames[i+1]);
-   break;
+   buttons();await sleep(750);
   }while(!cancelled);
   if(cancelled){job.status="stopped";await save();msg("Stopped. Saved results available.")}
  }catch(e){job.status=cancelled?"stopped":"interrupted";const failed=REATV.modules[job.nextStep];if(failed&&job.moduleResults[failed.id]?.status==="running")job.moduleResults[failed.id].status="retry-needed";job.errors.push({reason:String(e.message||e)});await save();msg("Step paused: "+e.message+"; saved results can be downloaded.")}
