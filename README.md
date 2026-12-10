@@ -1,9 +1,5 @@
 # REA UI Extractor
 
-Local Chrome Manifest V3 prototype. Load the repository as an unpacked extension from chrome://extensions. The current scanner captures rendered elements, selected computed styles, geometry, direct text, open shadow roots, and canvas dimensions. It exports a local uncompressed ZIP with master JSON, colors, fonts, and coverage. Keep the popup open during capture. Stop discards the current capture after it returns. No external server or paid API.
+Plain JavaScript Manifest V3 prototype. Load the repository folder as unpacked extension in chrome://extensions. Click its action on an authorized HTTP(S) page. Start Full Scan captures current rendered UI and up to five native disclosure states; export downloads one ZIP. Optional screenshots are unredacted. Keep the dedicated extension window open during scanning. Pause/resume operates during a run; Stop exports partial data. Capture Current State adds manually opened UI to the latest matching tab/origin scan. Saved results can be downloaded or cleared locally. Closing the window interrupts work; the latest checkpoint may be recovered, not continued from its exact cursor. No external API or server.
 
-Limitations: only current page state; automatic interaction, screenshots, responsive exploration, persistent jobs, robust privacy filtering, and browser integration testing are not implemented yet. Do not scan pages containing sensitive information. Use only on authorized pages. The export may contain visible page text. No scan data is sent to GitHub.
-
-Version 0.3.0 adds up to five extra native disclosure states and inventories other menu controls. It does not automatically click arbitrary controls. Keep the popup open; stop exports partial results. Browser integration remains untested.
-
-Version 0.4.0 supports optional viewport PNG screenshots in the combined ZIP. Screenshots are unredacted; use only on non-sensitive authorized pages. Manual recording is not implemented. Browser testing remains pending.
+Limits: other menus are inventoried, not automatically clicked; inaccessible frames and closed shadow roots excluded; canvas internals unavailable. Best-effort privacy filtering is not anonymization: avoid sensitive pages. Browser integration remains unverified. CI runs syntax/ZIP checks and builds an installable archive.
