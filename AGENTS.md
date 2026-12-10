@@ -1,0 +1,2 @@
+# Coding rules
+Use plain JavaScript and Manifest V3. No remote scripts, servers, paid APIs or unnecessary frameworks. Keep scan data local. Never collect credentials, cookies, session tokens, or form values. Only inspect authorized pages. Automatic interactions must be explicitly allowlisted, reversible and bounded. Do not claim complete coverage of unknown UI. Run tests before declaring release ready.
