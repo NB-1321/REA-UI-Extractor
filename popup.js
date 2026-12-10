@@ -22,13 +22,13 @@ async function runSteps(){
    await waitReady();
    const i=job.nextStep;
    if(i>=stepNames.length)break;
-   const mod=REATV.modules[i];let evidence=null;const attempts=(job.moduleResults[mod.id]?.attempts||0)+1;job.moduleResults[mod.id]={status:"running",attempts,captures:0};msg("Step "+(i+1)+"/"+stepNames.length+": "+mod.name+" — "+mod.instruction);
+   const mod=REATV.modules[i];let evidence=null;const previous=job.moduleResults[mod.id];const saved=job.states.find(s=>s.module===mod.id&&s.kind==="auto-tradingview");if(saved&&mod.id!=="export"){const pending=await pageRun(()=>[...document.querySelectorAll('[role="dialog"],[role="menu"],[role="listbox"]')].some(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility==="visible"));if(pending)throw Error("Close remaining menu before resuming saved capture");job.moduleResults[mod.id]={...previous,status:"captured-unverified",captures:job.states.filter(s=>s.module===mod.id).length,evidence:saved.evidence};job.nextStep=i+1;try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}const attempts=(job.moduleResults[mod.id]?.attempts||0)+1;job.moduleResults[mod.id]={status:"running",attempts,captures:0};msg("Step "+(i+1)+"/"+stepNames.length+": "+mod.name+" — "+mod.instruction);
    job.status="running";await save();
    if(i===0){const base=await capture();if(!base.nodes?.length)throw Error("Empty base scan");job.base=base;await takeVisual("SCREENSHOTS/base.png")}
    if(i>0&&mod.id!=="export"){
     let opened=false;
     try{
-     if(mod.id!=="toolbar"){const result=await REAAuto.open(mod.id,pageRun);opened=!!result?.opened;if(!opened){job.moduleResults[mod.id]={status:"unavailable",captures:0,attempts,evidence:{reason:result?.reason||"No opener result"}};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}await sleep(700)}
+     if(mod.id!=="toolbar"){const result=await REAAuto.open(mod.id,pageRun);opened=!!result?.opened;if(!opened){if(result?.reason==="Existing overlay; no action")throw Error("Existing overlay blocks "+mod.name+"; close it before resuming");job.moduleResults[mod.id]={status:"unavailable",captures:0,attempts,evidence:{reason:result?.reason||"No opener result"}};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}await sleep(700)}
      await waitReady();const scan=await capture();evidence=REATV.inspect(mod.id,scan,job.base);
      if(!evidence.valid&&attempts<2&&mod.id!=="toolbar"){job.moduleResults[mod.id]={status:"retry-needed",captures:0,attempts,evidence};await REACheckpoint.save(job);continue}
      if(!evidence.valid){job.moduleResults[mod.id]={status:"not-detected",captures:0,attempts,evidence};job.nextStep=i+1;job.status="step-ready";try{await REACheckpoint.save(job)}catch(e){job.nextStep=i;throw e}buttons();continue}
