@@ -11,3 +11,5 @@ Version 0.8.0 samples up to three additional document scroll positions and attem
 Version 0.9.0 exports TOOLTIPS.json with native title and visible accessible tooltip metadata. Automatic hover interaction is not implemented. CI also runs Chromium fixture scanner checks; these do not constitute a full installed-extension integration test.
 
 Version 0.13.0: compact visual CSS, compressed ZIP, delayed capture and bounded passive recording of user-opened UI. Repeated structural signatures are skipped during recording. Custom controls are not automatically clicked. Scan only authorized non-sensitive pages; screenshots are unredacted. Document identity is persisted with new jobs. Older checkpoints may lack this identity.
+
+Version 0.14.0 adds bounded sampling of four nested vertical scroll containers and native manual popovers. Restoration is attempted; dynamic applications may react to scrolling and disclosure changes. New scans guard against document replacement. Custom menu clicks and exhaustive responsive scanning remain unsupported.
