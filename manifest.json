@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "REA UI Extractor",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local UI inspection and ZIP export",
   "permissions": [
     "activeTab",
@@ -10,6 +10,9 @@
     "storage"
   ],
   "action": {
-    "default_popup": "popup.html"
+    "default_title": "REA UI Extractor"
+  },
+  "background": {
+    "service_worker": "background.js"
   }
 }
