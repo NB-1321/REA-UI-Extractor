@@ -1,4 +1,4 @@
-globalThis.REAExplore = async function(tabId, capture, report, cancelled) {
+globalThis.REAExplore = async function(tabId, capture, report, cancelled, onState=async()=>{}, waitReady=async()=>{}) {
   const run = async (func,args=[]) => (await chrome.scripting.executeScript({target:{tabId},func,args}))[0]?.result;
   const states=[], errors=[], seen=new Set();
   const inventory=await run(()=>{
@@ -9,6 +9,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled) {
   const max=Math.min(count||0,8);
   for(let i=0;i<max&&!cancelled();i++){
     let opened=false;
+    await waitReady();
     try{
       opened=await run(index=>{
         const items=Array.from(document.querySelectorAll("details")).filter(e=>!e.open&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&e.querySelector(":scope > summary"));
@@ -20,7 +21,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled) {
       await new Promise(r=>setTimeout(r,150));
       const scan=await capture();
       const key=JSON.stringify(scan.nodes.map(n=>[n.tag,n.text,n.rect,n.styleId]))+JSON.stringify(scan.styles);
-      if(!seen.has(key)){seen.add(key);states.push({kind:"native-details",index:i,scan});}
+      if(!seen.has(key)){seen.add(key);const state={kind:"native-details",index:i,scan};states.push(state);await onState(state);}
       report("Captured state "+(i+1)+"/"+max);
     }catch(e){errors.push({index:i,reason:String(e.message||e)});}
     finally{if(opened){try{await run(()=>{const e=globalThis.__reaCurrentDetails;if(e){e.open=false;delete globalThis.__reaCurrentDetails;}return true;});}catch(e){errors.push({index:i,reason:"Restore failed; exploration stopped"});break;}}}
