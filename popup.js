@@ -3,8 +3,8 @@ const tabId=Number(new URLSearchParams(location.search).get("tab"));let job=null
 const MAX_JOB_BYTES=96*1024*1024;
 function budget(){return JSON.stringify({base:job.base,states:job.states}).length*2+Object.values(job.images).reduce((n,a)=>n+a.byteLength,0)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));const msg=s=>status.textContent=s;
-function buttons(){start.disabled=busy||!authorized;next.disabled=busy||!authorized||!job?.base||job.tabId!==tabId||job.origin!==origin||!Number.isInteger(job.nextStep)||job.nextStep>=4;auto.disabled=busy;pause.disabled=!busy;stop.disabled=!busy;manual.disabled=busy||!authorized||!job?.base||job.tabId!==tabId||job.origin!==origin;record.disabled=manual.disabled;download.disabled=busy||!job?.base;clear.disabled=busy||!job;visual.disabled=busy;pause.textContent=paused?"Resume":"Pause"}
-async function target(){const t=await chrome.tabs.get(tabId);if(!/^https?:/.test(t.url||"")||new URL(t.url).origin!==origin)throw Error("Target origin changed; reopen extension from target tab");if(documentId){const [probe]=await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},func:()=>true});if(!probe?.result)throw Error("Target document changed; start a new scan")}return t}
+function buttons(){start.disabled=busy||!authorized;next.disabled=busy||!authorized||!job?.moduleResults||!job?.base||job.tabId!==tabId||job.origin!==origin||!Number.isInteger(job.nextStep)||job.nextStep>=REATV.modules.length;auto.disabled=busy;pause.disabled=!busy;stop.disabled=!busy;manual.disabled=busy||!authorized||!job?.base||job.tabId!==tabId||job.origin!==origin;record.disabled=manual.disabled;download.disabled=busy||!job?.base;clear.disabled=busy||!job;visual.disabled=busy;pause.textContent=paused?"Resume":"Pause"}
+async function target(){const t=await chrome.tabs.get(tabId);if(!REATV.allowed(t.url)||new URL(t.url).origin!==origin)throw Error("Target origin changed; reopen extension from target tab");if(documentId){const [probe]=await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},func:()=>true});if(!probe?.result)throw Error("Target document changed; start a new scan")}return t}
 async function save(){try{await REACheckpoint.save(job)}catch(e){msg("Checkpoint failed: "+e.message);job.errors.push({reason:"Checkpoint write failed"})}}
 async function capture(){await target();const [res]=await chrome.scripting.executeScript({target:documentId?{tabId,documentIds:[documentId]}:{tabId},files:["scanner.js"],});if(!res?.result)throw Error("No scan result");if(documentId&&res.documentId&&documentId!==res.documentId)throw Error("Target document changed; start a new scan");documentId=res.documentId||documentId;if(job)job.documentId=documentId;if(res.result.origin!==origin)throw Error("Origin changed during scan");return res.result}
 async function takeVisual(name){if(!job.visual||cancelled)return;try{const t=await target();const image=await REAVisual(t);if(budget()+image.byteLength>MAX_JOB_BYTES)throw Error("Local scan memory budget reached");job.images[name]=image}catch(e){job.errors.push({name,reason:String(e.message||e)})}}
@@ -12,7 +12,7 @@ async function waitReady(){while(paused&&!cancelled)await sleep(150);if(cancelle
 async function exportZip(){msg("Compressing and exporting scan…");const blob=await makeZip(REAEntries(job));const url=URL.createObjectURL(blob);try{msg("Compressing and exporting scan…");await chrome.downloads.download({url,filename:"REA-UI-"+job.id+".zip",saveAs:false});msg("ZIP download requested: "+job.status)}finally{setTimeout(()=>URL.revokeObjectURL(url),60000)}}
 function begin(){busy=true;paused=false;cancelled=false;buttons()}
 function end(){busy=false;paused=false;buttons()}
-const stepNames=["Base UI / CSS","Native menus and popovers","Document and panel scrolling","ZIP export"];
+const stepNames=REATV.modules.map(m=>m.name);
 async function addState(state){if(cancelled)throw Error("Stopped by user");if(job.states.length>=40||budget()+JSON.stringify(state).length*2>MAX_JOB_BYTES){cancelled=true;throw Error("Local scan limit reached")}job.states.push(state);await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save()}
 async function runSteps(){
  begin();
@@ -20,29 +20,28 @@ async function runSteps(){
   do{
    await waitReady();
    const i=job.nextStep;
-   if(i>=4)break;
-   msg("Step "+(i+1)+"/4: "+stepNames[i]);
+   if(i>=stepNames.length)break;
+   const mod=REATV.modules[i];msg("Step "+(i+1)+"/"+stepNames.length+": "+mod.name+" — "+mod.instruction);
    job.status="running";await save();
    if(i===0){job.base=await capture();await takeVisual("SCREENSHOTS/base.png")}
-   if(i===1){const result=await REAExplore(tabId,capture,msg,()=>cancelled,addState,waitReady,target);job.inventory=result.inventory;job.exploration={...job.exploration,...result.coverage};job.errors.push(...result.errors)}
-   if(i===2){const result=await REAScroll(tabId,capture,addState,waitReady,()=>cancelled,target);job.exploration=job.exploration||{};job.exploration.scroll=result;job.errors.push(...result.errors)}
+   if(i>0&&mod.id!=="export"){msg(mod.instruction+" Capture in 5 seconds.");await sleep(5000);await waitReady();const scan=await capture();await addState({kind:"guided-tradingview",module:mod.id,scan});}
    if(cancelled)throw Error("Stopped by user");
-   if(i===3){job.status=job.errors.length||job.base.coverage?.truncated||job.states.some(s=>s.scan.coverage?.truncated)||job.inventory.some(c=>c.tag!=="summary")?"partial":"complete";await exportZip();job.nextStep=4;await save();break}
-   job.nextStep=i+1;job.status="step-ready";await REACheckpoint.save(job);
-   msg("Step "+(i+1)+"/4 saved. Next: "+stepNames[i+1]);
-   if(!auto.checked)break;
+   if(mod.id==="export"){job.status=job.errors.length||job.base.coverage?.truncated||job.states.some(s=>s.scan.coverage?.truncated)||job.inventory.some(c=>c.tag!=="summary")?"partial":"complete";job.status="partial";job.moduleResults[mod.id]={status:"export-requested",captures:0};await exportZip();job.nextStep=stepNames.length;job.moduleResults[mod.id].status="exported";await save();break}
+   job.moduleResults[mod.id]={status:"captured-unverified",captures:1};job.nextStep=i+1;job.status="step-ready";await REACheckpoint.save(job);
+   msg("Step "+(i+1)+" /"+stepNames.length+" saved. Next: "+stepNames[i+1]);
+   if(!auto.checked||i>=0)break;
    await sleep(1500);
   }while(!cancelled);
   if(cancelled){job.status="stopped";await save();msg("Stopped. Saved results available.")}
  }catch(e){job.status=cancelled?"stopped":"interrupted";job.errors.push({reason:String(e.message||e)});await save();msg("Step paused: "+e.message+"; saved results can be downloaded.")}
  finally{end()}
 }
-start.onclick=async()=>{if(busy)return;if(job?.base&&!confirm("Start a new scan and replace the saved scan?"))return;documentId=null;job={id:Date.now(),tabId,origin,status:"running",nextStep:0,visual:visual.checked,base:null,states:[],images:{},errors:[],inventory:[],exploration:{}};await runSteps()};
-next.onclick=async()=>{if(!busy&&job?.base&&job.nextStep<4)await runSteps()};
+start.onclick=async()=>{if(busy)return;if(job?.base&&!confirm("Start a new scan and replace the saved scan?"))return;documentId=null;job={moduleResults:{},id:Date.now(),tabId,origin,status:"running",nextStep:0,visual:visual.checked,base:null,states:[],images:{},errors:[],inventory:[],exploration:{}};await runSteps()};
+next.onclick=async()=>{if(!busy&&job?.moduleResults&&job?.base&&job.nextStep<stepNames.length)await runSteps()};
 pause.onclick=()=>{paused=!paused;msg(paused?"Pause requested; finishes current step":"Resuming");buttons()};
 stop.onclick=()=>{cancelled=true;paused=false;msg("Stopping after current step");buttons()};
 manual.onclick=async()=>{begin();try{await target();msg("Open the desired menu on the website now; capturing in 3 seconds…");await sleep(3000);if(cancelled)throw Error("Stopped by user");if(job.states.length>=40)throw Error("40-state limit reached");msg("Capturing current visible UI…");const scan=await capture();if(budget()+JSON.stringify(scan).length*2>MAX_JOB_BYTES)throw Error("Local scan memory budget reached");if(cancelled)throw Error("Stopped by user");job.states.push({kind:"manual",scan});await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save();msg("Saved "+job.states.length+" extra states")}catch(e){msg(e.message)}finally{end()}};
 record.onclick=async()=>{begin();try{msg("Open menus and hover on the target website; recording for 60 seconds.");const result=await REARecord({tabId,capture,guard:target,waitReady,cancelled:()=>cancelled,onState:async state=>{if(job.states.length>=40||budget()+JSON.stringify(state).length*2>MAX_JOB_BYTES){cancelled=true;job.errors.push({reason:"Scan limit reached"});throw Error("Scan limit reached")}job.states.push(state);await takeVisual("SCREENSHOTS/state-"+job.states.length+".png");await save()},report:msg});job.exploration=job.exploration||{};job.exploration.recording=result;job.errors.push(...result.errors);await save();await exportZip()}catch(e){msg(e.message)}finally{end()}};
 download.onclick=async()=>{begin();try{await exportZip()}catch(e){msg(e.message)}finally{end()}};
 clear.onclick=async()=>{if(!confirm("Delete the saved local scan?"))return;begin();try{await REACheckpoint.clear();job=null;msg("Saved scan cleared")}catch(e){msg(e.message)}finally{end()}};
-(async()=>{try{job=await REACheckpoint.load();documentId=job?.documentId||null;if(job?.status==="running"){job.status="interrupted";await save()}if(!Number.isInteger(tabId)||tabId<=0)throw Error("Invalid target tab");const t=await chrome.tabs.get(tabId);if(/^https?:/.test(t.url||"")){origin=new URL(t.url).origin;authorized=true}msg(job?.base?"Saved scan: "+job.status+". "+(Number.isInteger(job.nextStep)&&job.nextStep<4?"Next: "+stepNames[job.nextStep]:"Start new or download saved ZIP."):"Ready")}catch(e){msg("Open extension from a website: "+e.message)}finally{buttons()}})();
+(async()=>{try{job=await REACheckpoint.load();documentId=job?.documentId||null;if(job?.status==="running"){job.status="interrupted";await save()}if(!Number.isInteger(tabId)||tabId<=0)throw Error("Invalid target tab");const t=await chrome.tabs.get(tabId);if(REATV.allowed(t.url)){origin=new URL(t.url).origin;authorized=true}else throw Error("Open a TradingView chart first")msg(job?.base?"Saved scan: "+job.status+". "+(Number.isInteger(job.nextStep)&&job.nextStep<4?"Next: "+stepNames[job.nextStep]:"Start new or download saved ZIP."):"Ready")}catch(e){msg("Open extension from a website: "+e.message)}finally{buttons()}})();
