@@ -3,7 +3,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled, onStat
   const states=[], errors=[], seen=new Set();
   const inventory=await run(()=>{
     const controls=Array.from(document.querySelectorAll("details > summary, [role='tab'], [aria-haspopup], [aria-expanded], [title], [role='tooltip']"));
-    return controls.slice(0,300).map(e=>({tag:e.localName,role:e.getAttribute("role"),popup:e.getAttribute("aria-haspopup"),expanded:e.getAttribute("aria-expanded"),hasTitle:e.hasAttribute("title")})); 
+    return controls.filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).slice(0,300).map(e=>{const b=e.getBoundingClientRect();return {tag:e.localName,role:e.getAttribute("role"),popup:e.getAttribute("aria-haspopup"),expanded:e.getAttribute("aria-expanded"),hasTitle:e.hasAttribute("title"),rect:{x:b.x,y:b.y,width:b.width,height:b.height},disabled:e.matches(":disabled")||e.getAttribute("aria-disabled")==="true"};}); 
   });
   const count=await run(()=>Array.from(document.querySelectorAll("details")).filter(e=>!e.open&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&e.querySelector(":scope > summary")).length);
   const max=Math.min(count||0,8);
