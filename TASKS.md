@@ -5,7 +5,9 @@
 - [x] Initial bounded native disclosure exploration
 - [ ] Broader authorized menu and tooltip exploration
 - [x] Screenshot capture with explicit consent (implementation, browser test pending)
-- [ ] Manual UI state recording
-- [ ] Persistent jobs, pause/resume and recovery
+- [x] Manual state capture (explicit button, test pending)
+- [x] Dedicated window, local checkpoints, pause/resume during run and partial recovery (test pending)
+- [ ] Resume interrupted exploration from exact cursor
 - [ ] Responsive and chart-specific capture
-- [ ] Browser integration tests and release ZIP
+- [x] ZIP unit test and GitHub Actions packaging configured
+- [ ] Browser integration tests and verified release ZIP
