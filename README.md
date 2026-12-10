@@ -7,3 +7,5 @@ Limits: other menus are inventoried, not automatically clicked; inaccessible fra
 Version 0.7.0 adds validation, SCAN-SUMMARY.json and RESPONSIVE.json (observed viewport metadata only). Automated viewport resizing and exact interrupted-run continuation are not yet implemented.
 
 Version 0.8.0 samples up to three additional document scroll positions and attempts to restore the initial position. MISSING-UI.json records known limitations and unexplored controls. This does not exhaust nested or infinite scrolling content. Browser testing remains pending.
+
+Version 0.9.0 exports TOOLTIPS.json with native title and visible accessible tooltip metadata. Automatic hover interaction is not implemented. CI also runs Chromium fixture scanner checks; these do not constitute a full installed-extension integration test.
