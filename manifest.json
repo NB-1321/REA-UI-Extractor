@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "REA UI Extractor",
-  "version": "0.15.0",
-  "description": "Local UI inspection and ZIP export",
+  "version": "0.16.0",
+  "description": "Local guided TradingView chart UI research and ZIP export",
   "permissions": [
     "activeTab",
     "scripting",
