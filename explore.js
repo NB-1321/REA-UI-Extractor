@@ -6,7 +6,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled, onStat
     return controls.filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).slice(0,300).map(e=>{const b=e.getBoundingClientRect();return {tag:e.localName,role:e.getAttribute("role"),popup:e.getAttribute("aria-haspopup"),expanded:e.getAttribute("aria-expanded"),hasTitle:e.hasAttribute("title"),rect:{x:b.x,y:b.y,width:b.width,height:b.height},disabled:e.matches(":disabled")||e.getAttribute("aria-disabled")==="true"};}); 
   });
   const count=await run(()=>Array.from(document.querySelectorAll("details")).filter(e=>!e.open&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&e.querySelector(":scope > summary")).length);
-  const max=Math.min(count||0,8);
+  const max=Math.min(count||0,20);
   for(let i=0;i<max&&!cancelled();i++){
     let opened=false;
     await waitReady();
@@ -26,7 +26,7 @@ globalThis.REAExplore = async function(tabId, capture, report, cancelled, onStat
       report("Captured state "+(i+1)+"/"+max);
     }catch(e){attempts.push({index:i,status:"failed"});errors.push({index:i,reason:String(e.message||e)});}
     finally{if(opened){try{await run(()=>{const e=globalThis.__reaCurrentDetails;if(e){e.open=false;delete globalThis.__reaCurrentDetails;}return true;});}catch(e){errors.push({index:i,reason:"Restore failed; exploration stopped"});break;}}}
-    if(states.length>=5)break;
+    if(states.length>=12)break;
   }
-  return {states,inventory,errors,coverage:{discoveredNativeDetails:count||0,capturedStates:states.length,attempts,inventoryCount:inventory?.length||0,limitations:["Only native details disclosure controls are automatically opened","Other menus, tabs, hover and popup controls are inventoried, not clicked","Maximum five additional captures per run","No form submission, navigation or trading actions"]}};
+  return {states,inventory,errors,coverage:{discoveredNativeDetails:count||0,capturedStates:states.length,attempts,inventoryCount:inventory?.length||0,limitations:["Only native details disclosure controls are automatically opened","Other menus, tabs, hover and popup controls are inventoried, not clicked","Maximum twelve native disclosure captures per run","No form submission, navigation or trading actions"]}};
 };
